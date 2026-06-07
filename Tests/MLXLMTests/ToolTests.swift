@@ -641,6 +641,11 @@ struct ToolTests {
         #expect(ToolCallFormat.infer(from: "qwen3_5_moe") == .xmlFunction)
         #expect(ToolCallFormat.infer(from: "QWEN3_5") == .xmlFunction)
 
+        // Qwen3.6 models (prefix matching)
+        #expect(ToolCallFormat.infer(from: "qwen3_6") == .xmlFunction)
+        #expect(ToolCallFormat.infer(from: "qwen3_6_moe") == .xmlFunction)
+        #expect(ToolCallFormat.infer(from: "QWEN3_6") == .xmlFunction)
+
         // Qwen3-Next models (prefix matching)
         #expect(ToolCallFormat.infer(from: "qwen3_next") == .xmlFunction)
         #expect(ToolCallFormat.infer(from: "qwen3_next_moe") == .xmlFunction)
