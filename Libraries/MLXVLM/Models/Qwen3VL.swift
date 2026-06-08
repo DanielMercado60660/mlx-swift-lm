@@ -170,6 +170,47 @@ public struct Qwen3VLProcessorConfiguration: Codable, Sendable {
         }
     }
 
+    private struct ImageProcessor: Decodable {
+        struct Size: Decodable {
+            let maxPixels: Int?
+            let minPixels: Int?
+            let longestEdge: Int?
+            let shortestEdge: Int?
+
+            enum CodingKeys: String, CodingKey {
+                case maxPixels = "max_pixels"
+                case minPixels = "min_pixels"
+                case longestEdge = "longest_edge"
+                case shortestEdge = "shortest_edge"
+            }
+        }
+
+        let imageMean: [CGFloat]?
+        let imageStd: [CGFloat]?
+        let minPixels: Int?
+        let maxPixels: Int?
+        let mergeSize: Int?
+        let patchSize: Int?
+        let temporalPatchSize: Int?
+        let imageProcessorType: String?
+        let size: Size?
+
+        enum CodingKeys: String, CodingKey {
+            case imageMean = "image_mean"
+            case imageStd = "image_std"
+            case minPixels = "min_pixels"
+            case maxPixels = "max_pixels"
+            case mergeSize = "merge_size"
+            case patchSize = "patch_size"
+            case temporalPatchSize = "temporal_patch_size"
+            case imageProcessorType = "image_processor_type"
+            case size
+        }
+
+        var resolvedMinPixels: Int? { minPixels ?? size?.minPixels ?? size?.shortestEdge }
+        var resolvedMaxPixels: Int? { maxPixels ?? size?.maxPixels ?? size?.longestEdge }
+    }
+
     public let imageMean: [CGFloat]
     public let imageStd: [CGFloat]
     private let _minPixels: Int?
@@ -201,6 +242,70 @@ public struct Qwen3VLProcessorConfiguration: Codable, Sendable {
         case patchSize = "patch_size"
         case temporalPatchSize = "temporal_patch_size"
         case imageProcessorType = "image_processor_type"
+        case imageProcessor = "image_processor"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let nested = try container.decodeIfPresent(ImageProcessor.self, forKey: .imageProcessor)
+
+        imageMean = try Self.decodeRequired(
+            container.decodeIfPresent([CGFloat].self, forKey: .imageMean) ?? nested?.imageMean,
+            key: .imageMean,
+            decoder: decoder)
+        imageStd = try Self.decodeRequired(
+            container.decodeIfPresent([CGFloat].self, forKey: .imageStd) ?? nested?.imageStd,
+            key: .imageStd,
+            decoder: decoder)
+        _minPixels =
+            try container.decodeIfPresent(Int.self, forKey: ._minPixels) ?? nested?.resolvedMinPixels
+        _maxPixels =
+            try container.decodeIfPresent(Int.self, forKey: ._maxPixels) ?? nested?.resolvedMaxPixels
+        mergeSize = try Self.decodeRequired(
+            container.decodeIfPresent(Int.self, forKey: .mergeSize) ?? nested?.mergeSize,
+            key: .mergeSize,
+            decoder: decoder)
+        patchSize = try Self.decodeRequired(
+            container.decodeIfPresent(Int.self, forKey: .patchSize) ?? nested?.patchSize,
+            key: .patchSize,
+            decoder: decoder)
+        temporalPatchSize = try Self.decodeRequired(
+            container.decodeIfPresent(Int.self, forKey: .temporalPatchSize)
+                ?? nested?.temporalPatchSize,
+            key: .temporalPatchSize,
+            decoder: decoder)
+        imageProcessorType = try Self.decodeRequired(
+            container.decodeIfPresent(String.self, forKey: .imageProcessorType)
+                ?? nested?.imageProcessorType,
+            key: .imageProcessorType,
+            decoder: decoder)
+    }
+
+    private static func decodeRequired<T>(
+        _ value: T?,
+        key: CodingKeys,
+        decoder: Decoder
+    ) throws -> T {
+        guard let value else {
+            throw DecodingError.keyNotFound(
+                key,
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "No value associated with key \(key.stringValue)."))
+        }
+        return value
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(imageMean, forKey: .imageMean)
+        try container.encode(imageStd, forKey: .imageStd)
+        try container.encodeIfPresent(_minPixels, forKey: ._minPixels)
+        try container.encodeIfPresent(_maxPixels, forKey: ._maxPixels)
+        try container.encode(mergeSize, forKey: .mergeSize)
+        try container.encode(patchSize, forKey: .patchSize)
+        try container.encode(temporalPatchSize, forKey: .temporalPatchSize)
+        try container.encode(imageProcessorType, forKey: .imageProcessorType)
     }
 }
 
